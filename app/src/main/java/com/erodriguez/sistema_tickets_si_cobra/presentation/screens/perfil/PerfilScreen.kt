@@ -3,6 +3,7 @@ package com.erodriguez.sistema_tickets_si_cobra.presentation.screens.perfil
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,17 +22,30 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.FormatSize
+import androidx.compose.material.icons.outlined.HeadsetMic
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LockReset
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Phone
+import androidx.compose.material.icons.outlined.ReportProblem
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -44,27 +58,46 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.erodriguez.sistema_tickets_si_cobra.R
+import com.erodriguez.sistema_tickets_si_cobra.presentation.common.EtiquetaChip
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AzulPrincipal
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AzulSuave
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.BordeSuave
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.CelesteBadge
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.FondoPantalla
+import com.erodriguez.sistema_tickets_si_cobra.ui.theme.RojoAlerta
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.RojoError
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.RojoFondo
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.TextoPrincipal
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.TextoSecundario
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.VerdeExito
+import com.erodriguez.sistema_tickets_si_cobra.ui.theme.VerdeFondo
 
 @Composable
-fun PerfilScreen(onCerrarSesion: () -> Unit) {
+fun PerfilScreen(
+    rolUsuario: String = "Jefe de TI",
+    onCerrarSesion: () -> Unit,
+    onCambiarPassword: () -> Unit = {},
+    onAbrirAvisos: () -> Unit = {}
+) {
     var huellaActiva by remember { mutableStateOf(true) }
     var avisosPush by remember { mutableStateOf(true) }
+    var ocultarPrioridadBaja by remember { mutableStateOf(false) }
+    var alertasCriticasSla by remember { mutableStateOf(true) }
+    var modoOscuro by remember { mutableStateOf(false) }
+    var textoGrande by remember { mutableStateOf(false) }
+
+    val subtituloRol = when (rolUsuario) {
+        "Colaborador" -> "Operador de Cobranzas\nCampaña Bancaria 2"
+        "Técnico" -> "Técnico de Soporte TI N1\nInfraestructura & Telefonía"
+        else -> "Jefe de TI · Operaciones BPO\nSupervisión & SLA"
+    }
 
     Column(
         modifier = Modifier
@@ -95,7 +128,7 @@ fun PerfilScreen(onCerrarSesion: () -> Unit) {
                         )
                     }
                     Spacer(modifier = Modifier.width(10.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = "SICOBRA SOPORTE",
@@ -131,6 +164,22 @@ fun PerfilScreen(onCerrarSesion: () -> Unit) {
                             color = TextoPrincipal
                         )
                     }
+                    IconButton(onClick = onAbrirAvisos) {
+                        Box {
+                            Icon(
+                                imageVector = Icons.Outlined.Notifications,
+                                contentDescription = "Avisos",
+                                tint = TextoPrincipal,
+                                modifier = Modifier.size(23.dp)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(8.dp)
+                                    .background(RojoAlerta, CircleShape)
+                            )
+                        }
+                    }
                 }
                 HorizontalDivider(thickness = 1.dp, color = BordeSuave)
             }
@@ -150,11 +199,14 @@ fun PerfilScreen(onCerrarSesion: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Surface(
                             shape = CircleShape,
                             color = AzulSuave,
-                            modifier = Modifier.size(52.dp)
+                            modifier = Modifier.size(54.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
@@ -166,25 +218,39 @@ fun PerfilScreen(onCerrarSesion: () -> Unit) {
                             }
                         }
                         Spacer(modifier = Modifier.width(12.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Efraín Rodríguez",
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = TextoPrincipal
+                                )
+                                EtiquetaChip(
+                                    texto = "Activo",
+                                    colorFondo = VerdeFondo,
+                                    colorTexto = VerdeExito,
+                                    esRedondeado = true
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = "Efraín Rodríguez",
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = TextoPrincipal
-                            )
-                            Text(
-                                text = "Técnico de Soporte TI · Nivel 1",
-                                fontSize = 13.sp,
+                                text = subtituloRol,
+                                fontSize = 12.sp,
                                 color = AzulPrincipal,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.Medium,
+                                lineHeight = 16.sp
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
-                    HorizontalDivider(color = BordeSuave)
                     Spacer(modifier = Modifier.height(12.dp))
+                    HorizontalDivider(color = BordeSuave)
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -212,12 +278,99 @@ fun PerfilScreen(onCerrarSesion: () -> Unit) {
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Terminal BPO-772 • Piso 3",
-                            fontSize = 13.sp,
+                            text = "Agente #418 • Terminal BPO-772 • Piso 4",
+                            fontSize = 12.sp,
                             color = TextoSecundario
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = FondoPantalla,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ConfirmationNumber,
+                                    contentDescription = null,
+                                    tint = AzulPrincipal,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = "Tickets Abiertos",
+                                        fontSize = 10.sp,
+                                        color = TextoSecundario
+                                    )
+                                    Text(
+                                        text = "2 Pendientes",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextoPrincipal
+                                    )
+                                }
+                            }
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = FondoPantalla,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Timer,
+                                    contentDescription = null,
+                                    tint = AzulPrincipal,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = "SLA Promedio",
+                                        fontSize = 10.sp,
+                                        color = TextoSecundario
+                                    )
+                                    Text(
+                                        text = "14 min",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextoPrincipal
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Outlined.Security,
+                    contentDescription = null,
+                    tint = AzulPrincipal,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Seguridad y Acceso",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextoPrincipal
+                )
             }
 
             Card(
@@ -226,79 +379,273 @@ fun PerfilScreen(onCerrarSesion: () -> Unit) {
                 border = BorderStroke(1.dp, BordeSuave),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "Seguridad y Preferencias",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextoPrincipal
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                    PreferenciaSwitchFila(
+                        icono = Icons.Default.Fingerprint,
+                        titulo = "Ingreso con huella digital",
+                        subtitulo = "Usa el sensor biométrico para inicio de sesión rápido",
+                        checked = huellaActiva,
+                        onCheckedChange = { huellaActiva = it }
                     )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
+                    HorizontalDivider(color = BordeSuave)
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onCambiarPassword() }
+                            .padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Fingerprint,
-                            contentDescription = null,
-                            tint = AzulPrincipal,
-                            modifier = Modifier.size(22.dp)
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = AzulSuave,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.LockReset,
+                                    contentDescription = null,
+                                    tint = AzulPrincipal,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Acceso con huella digital",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                text = "Cambiar contraseña corporativa",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
                                 color = TextoPrincipal
                             )
                             Text(
-                                text = "Inicio de sesión rápido biométrico",
-                                fontSize = 12.sp,
+                                text = "Sincronizada con Microsoft Active Directory",
+                                fontSize = 11.sp,
                                 color = TextoSecundario
                             )
                         }
-                        Switch(
-                            checked = huellaActiva,
-                            onCheckedChange = { huellaActiva = it },
-                            colors = SwitchDefaults.colors(checkedTrackColor = AzulPrincipal)
+                        Icon(
+                            imageVector = Icons.Default.ChevronRight,
+                            contentDescription = null,
+                            tint = TextoSecundario,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Outlined.Notifications,
+                    contentDescription = null,
+                    tint = AzulPrincipal,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Notificaciones y Alertas de Soporte",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextoPrincipal
+                )
+            }
+
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, BordeSuave),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                    PreferenciaSwitchFila(
+                        icono = Icons.Outlined.Notifications,
+                        titulo = "Notificaciones push de tickets",
+                        subtitulo = "Avisos cuando el técnico responda o cambie de estado",
+                        checked = avisosPush,
+                        onCheckedChange = { avisosPush = it }
+                    )
+                    HorizontalDivider(color = BordeSuave)
+                    PreferenciaSwitchFila(
+                        icono = Icons.Outlined.NotificationsOff,
+                        titulo = "Ocultar avisos de prioridad baja",
+                        subtitulo = "Mostrar únicamente avisos de prioridad Media y Alta",
+                        checked = ocultarPrioridadBaja,
+                        onCheckedChange = { ocultarPrioridadBaja = it }
+                    )
+                    HorizontalDivider(color = BordeSuave)
+                    PreferenciaSwitchFila(
+                        icono = Icons.Outlined.ReportProblem,
+                        titulo = "Alertas críticas de SLA",
+                        subtitulo = "Notificar si un ticket urgente está cerca del vencimiento",
+                        checked = alertasCriticasSla,
+                        onCheckedChange = { alertasCriticasSla = it },
+                        tintIcono = RojoError,
+                        fondoIcono = RojoFondo
+                    )
+                }
+            }
+
+            Text(
+                text = "Apariencia y Accesibilidad",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextoPrincipal
+            )
+
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, BordeSuave),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                    PreferenciaSwitchFila(
+                        icono = Icons.Outlined.DarkMode,
+                        titulo = "Modo Oscuro",
+                        subtitulo = "Reducir fatiga visual en turnos nocturnos",
+                        checked = modoOscuro,
+                        onCheckedChange = { modoOscuro = it }
+                    )
+                    HorizontalDivider(color = BordeSuave)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { textoGrande = !textoGrande }
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = AzulSuave,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.FormatSize,
+                                    contentDescription = null,
+                                    tint = AzulPrincipal,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Tamaño de texto",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TextoPrincipal
+                            )
+                            Text(
+                                text = if (textoGrande) "Grande (18 sp · Alto Contraste)" else "Estándar (16 sp · Alto Contraste)",
+                                fontSize = 11.sp,
+                                color = TextoSecundario
+                            )
+                        }
+                        EtiquetaChip(
+                            texto = "Ajustar",
+                            colorFondo = AzulSuave,
+                            colorTexto = AzulPrincipal
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = "Información Corporativa",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextoPrincipal
+            )
+
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.dp, BordeSuave),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = FondoPantalla,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Info,
+                                    contentDescription = null,
+                                    tint = TextoSecundario,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Versión de la app",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TextoPrincipal
+                            )
+                            Text(
+                                text = "Sicobra Soporte v2.4.1 (Build 824)",
+                                fontSize = 11.sp,
+                                color = TextoSecundario
+                            )
+                        }
+                        EtiquetaChip(
+                            texto = "OFICIAL",
+                            colorFondo = FondoPantalla,
+                            colorTexto = TextoSecundario
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
                     HorizontalDivider(color = BordeSuave)
-                    Spacer(modifier = Modifier.height(10.dp))
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Notifications,
-                            contentDescription = null,
-                            tint = AzulPrincipal,
-                            modifier = Modifier.size(22.dp)
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = AzulSuave,
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.HeadsetMic,
+                                    contentDescription = null,
+                                    tint = AzulPrincipal,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Notificaciones de tickets",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                text = "Mesa de Ayuda TI Directa",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
                                 color = TextoPrincipal
                             )
                             Text(
-                                text = "Alertas de asignación y SLA",
-                                fontSize = 12.sp,
+                                text = "Anexo #4040 • Cabina Piso 3",
+                                fontSize = 11.sp,
                                 color = TextoSecundario
                             )
                         }
-                        Switch(
-                            checked = avisosPush,
-                            onCheckedChange = { avisosPush = it },
-                            colors = SwitchDefaults.colors(checkedTrackColor = AzulPrincipal)
+                        Icon(
+                            imageVector = Icons.Outlined.Phone,
+                            contentDescription = "Llamar",
+                            tint = AzulPrincipal,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -307,9 +654,10 @@ fun PerfilScreen(onCerrarSesion: () -> Unit) {
             Button(
                 onClick = onCerrarSesion,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = RojoFondo,
+                    containerColor = Color.White,
                     contentColor = RojoError
                 ),
+                border = BorderStroke(1.dp, Color(0xFFF6C6C3)),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -328,5 +676,60 @@ fun PerfilScreen(onCerrarSesion: () -> Unit) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun PreferenciaSwitchFila(
+    icono: ImageVector,
+    titulo: String,
+    subtitulo: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    tintIcono: Color = AzulPrincipal,
+    fondoIcono: Color = AzulSuave
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = fondoIcono,
+            modifier = Modifier.size(34.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icono,
+                    contentDescription = null,
+                    tint = tintIcono,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = titulo,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextoPrincipal
+            )
+            Text(
+                text = subtitulo,
+                fontSize = 11.sp,
+                color = TextoSecundario,
+                lineHeight = 15.sp
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(checkedTrackColor = AzulPrincipal)
+        )
     }
 }

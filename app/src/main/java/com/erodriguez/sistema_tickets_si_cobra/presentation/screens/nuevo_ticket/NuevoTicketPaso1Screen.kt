@@ -98,7 +98,8 @@ fun NuevoTicketPaso1Screen(
     onPrioridadChange: (String) -> Unit,
     onAsuntoChange: (String) -> Unit,
     onVolver: () -> Unit,
-    onContinuar: () -> Unit
+    onContinuar: () -> Unit,
+    onAbrirAutoayuda: () -> Unit = {}
 ) {
     var menuAreaAbierto by remember { mutableStateOf(false) }
     var menuCategoriaAbierto by remember { mutableStateOf(false) }
@@ -667,7 +668,9 @@ fun NuevoTicketPaso1Screen(
                                     shape = RoundedCornerShape(12.dp),
                                     color = Color.White,
                                     border = BorderStroke(1.dp, BordeSuave),
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onAbrirAutoayuda() }
                                 ) {
                                     Row(
                                         modifier = Modifier
