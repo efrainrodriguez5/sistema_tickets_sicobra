@@ -26,15 +26,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.HeadsetMic
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PriorityHigh
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,9 +70,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.erodriguez.sistema_tickets_si_cobra.R
+import com.erodriguez.sistema_tickets_si_cobra.data.remote.TicketDto
 import com.erodriguez.sistema_tickets_si_cobra.presentation.common.EtiquetaChip
 import com.erodriguez.sistema_tickets_si_cobra.presentation.common.TicketItem
+import com.erodriguez.sistema_tickets_si_cobra.presentation.common.TicketVisual
 import com.erodriguez.sistema_tickets_si_cobra.presentation.common.obtenerTicketsMuestra
+import com.erodriguez.sistema_tickets_si_cobra.presentation.viewmodel.calcularTextoSla
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AzulOscuro
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AzulPrincipal
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AzulSuave
@@ -76,6 +85,7 @@ import com.erodriguez.sistema_tickets_si_cobra.ui.theme.FondoPantalla
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.RojoAlerta
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.RojoError
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.RojoFondo
+import com.erodriguez.sistema_tickets_si_cobra.ui.theme.RojoSuave
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.TextoPrincipal
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.TextoSecundario
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.VerdeExito
@@ -83,7 +93,11 @@ import com.erodriguez.sistema_tickets_si_cobra.ui.theme.VerdeExito
 @Composable
 fun MisTicketsScreen(
     rolUsuario: String,
+    ticketsDto: List<TicketDto>,
+    cargando: Boolean,
+    errorMensaje: String?,
     ticketRecienCreado: String?,
+    onRefrescar: () -> Unit,
     onConsumirTicketCreado: () -> Unit,
     onAbrirAvisos: () -> Unit,
     onAbrirPerfil: () -> Unit,
@@ -110,17 +124,26 @@ fun MisTicketsScreen(
         }
     }
 
+    val tickets = if (ticketsDto.isNotEmpty()) {
+        ticketsDto.map { it.aTicketVisual() }
+    } else {
+        obtenerTicketsMuestra()
+    }
+
+    val totalAbiertos = tickets.count { it.estado == "Abierto" || it.estado == "Asignado" }
+    val totalEnProceso = tickets.count { it.estado == "En proceso" }
+    val totalVencidos = tickets.count { it.esVencido }
+
     val filtros = listOf(
-        Pair("Todos", if (modoSinConexion) "Todos (15)" else "Todos (14)"),
-        Pair("Abiertos", "Abiertos (5)"),
-        Pair("En proceso", "En proceso (6)"),
-        Pair("Vencidos", "Vencidos (3)")
+        Pair("Todos", "Todos (${tickets.size})"),
+        Pair("Abiertos", "Abiertos ($totalAbiertos)"),
+        Pair("En proceso", "En proceso ($totalEnProceso)"),
+        Pair("Vencidos", "Vencidos ($totalVencidos)")
     )
 
-    val tickets = remember { obtenerTicketsMuestra() }
     val ticketsFiltrados = tickets.filter { ticket ->
         val coincideFiltro = when (filtroSeleccionado) {
-            "Abiertos" -> ticket.estado == "Abierto"
+            "Abiertos" -> ticket.estado == "Abierto" || ticket.estado == "Asignado"
             "En proceso" -> ticket.estado == "En proceso"
             "Vencidos" -> ticket.esVencido
             else -> true
@@ -244,6 +267,15 @@ fun MisTicketsScreen(
                             )
                         }
 
+                        IconButton(onClick = onRefrescar) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "Actualizar",
+                                tint = AzulPrincipal,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+
                         IconButton(onClick = onAbrirAvisos) {
                             Box {
                                 Icon(
@@ -354,7 +386,7 @@ fun MisTicketsScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Conectado al servidor de cobranzas central",
+                                    text = "Conectado al servidor AWS Sicobra",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = AzulPrincipal
@@ -396,6 +428,26 @@ fun MisTicketsScreen(
                                 color = AzulPrincipal
                             )
                         }
+                    }
+                }
+
+                if (errorMensaje != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = RojoSuave,
+                        border = BorderStroke(1.dp, Color(0xFFF6C6C3)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onRefrescar() }
+                    ) {
+                        Text(
+                            text = "$errorMensaje · Toca para reintentar",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = RojoError,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        )
                     }
                 }
 
@@ -486,12 +538,20 @@ fun MisTicketsScreen(
                         fontWeight = FontWeight.Medium,
                         color = TextoSecundario
                     )
-                    Text(
-                        text = if (modoSinConexion) "Actualizado recién" else "Orden: Mayor Urgencia",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AzulPrincipal
-                    )
+                    if (cargando) {
+                        CircularProgressIndicator(
+                            color = AzulPrincipal,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    } else {
+                        Text(
+                            text = if (modoSinConexion) "Actualizado recién" else "Orden: Mayor Urgencia",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AzulPrincipal
+                        )
+                    }
                 }
             }
 
@@ -606,10 +666,11 @@ fun MisTicketsScreen(
                     TicketItem(
                         ticket = ticket,
                         onClick = {
+                            val destinoId = ticket.idTicket.ifBlank { ticket.codigo }
                             if (ticket.estado == "Cerrado") {
-                                onCalificarTicket(ticket.codigo)
+                                onCalificarTicket(destinoId)
                             } else {
-                                onTicketClick(ticket.codigo)
+                                onTicketClick(destinoId)
                             }
                         }
                     )
@@ -617,4 +678,35 @@ fun MisTicketsScreen(
             }
         }
     }
+}
+
+private fun TicketDto.aTicketVisual(): TicketVisual {
+    val (textoSla, vencido) = calcularTextoSla(slaVence, estado, dentroSla)
+    val nombreResp = tecnicoNombre?.takeIf { it.isNotBlank() } ?: "Sin asignar"
+    val inicialesResp = if (nombreResp == "Sin asignar") {
+        "?"
+    } else {
+        nombreResp.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }
+    }
+    val iconoCat = when {
+        area.contains("Telefon", ignoreCase = true) || categoria.contains("Marcador", ignoreCase = true) -> Icons.Outlined.HeadsetMic
+        area.contains("Red", ignoreCase = true) || categoria.contains("VPN", ignoreCase = true) -> Icons.Outlined.Public
+        area.contains("Equipo", ignoreCase = true) || area.contains("Hardware", ignoreCase = true) -> Icons.Outlined.Devices
+        else -> Icons.Outlined.Storage
+    }
+    return TicketVisual(
+        idTicket = idTickets,
+        codigo = codigo.ifBlank { idTickets.take(8) },
+        prioridad = prioridad.ifBlank { "Media" },
+        estado = if (vencido) "Vencido (SLA superado)" else estado.ifBlank { "Abierto" },
+        asunto = asunto,
+        categoria = categoria.ifBlank { area },
+        responsable = nombreResp,
+        iniciales = inicialesResp,
+        tiempoSla = textoSla,
+        iconoCategoria = iconoCat,
+        sinAsignar = tecnicoNombre.isNullOrBlank(),
+        esVencido = vencido,
+        calificacion = calificacion
+    )
 }

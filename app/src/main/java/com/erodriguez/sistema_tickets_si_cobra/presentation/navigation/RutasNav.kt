@@ -12,13 +12,15 @@ object RutasNav {
     const val DETALLE_TICKET = "detalle_ticket/{codigo}"
     const val COMENTARIOS_TICKET = "comentarios_ticket/{codigo}"
     const val POR_ASIGNAR = "por_asignar"
-    const val AUTOAYUDA = "autoayuda"
+    const val AUTOAYUDA = "autoayuda/{id}"
     const val EXPORTAR_REPORTE = "exportar_reporte"
     const val CALIFICACION = "calificacion/{codigo}"
 
     fun detalleTicket(codigo: String): String = "detalle_ticket/$codigo"
 
     fun comentariosTicket(codigo: String): String = "comentarios_ticket/$codigo"
+
+    fun autoayuda(id: String = "default"): String = "autoayuda/$id"
 
     fun calificacion(codigo: String): String = "calificacion/$codigo"
 
@@ -35,7 +37,7 @@ object RutasNav {
             ruta?.startsWith("detalle_ticket") == true -> "Detalle del ticket"
             ruta?.startsWith("comentarios_ticket") == true -> "Detalle del ticket"
             ruta == POR_ASIGNAR -> "Por asignar"
-            ruta == AUTOAYUDA -> "Autoayuda"
+            ruta?.startsWith("autoayuda") == true -> "Autoayuda"
             ruta == EXPORTAR_REPORTE -> "Exportar Reporte PDF"
             ruta?.startsWith("calificacion") == true -> "Calificar atención"
             else -> "Sicobra Soporte"

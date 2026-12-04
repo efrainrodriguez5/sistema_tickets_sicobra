@@ -41,6 +41,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -82,11 +83,14 @@ import com.erodriguez.sistema_tickets_si_cobra.ui.theme.VerdeExito
 
 @Composable
 fun LoginScreen(
-    onIngresar: (String) -> Unit,
+    cargando: Boolean = false,
+    errorMensaje: String? = null,
+    onLimpiarError: () -> Unit = {},
+    onIngresar: (String, String, String) -> Unit,
     onOlvidePassword: () -> Unit
 ) {
     var rolSeleccionado by remember { mutableStateOf("Jefe de TI") }
-    var correo by remember { mutableStateOf("e.rodriguez@sicobra.com") }
+    var correo by remember { mutableStateOf("ana.torres@sicobra.com") }
     var password by remember { mutableStateOf("Sicobra2026") }
     var mostrarPassword by remember { mutableStateOf(false) }
     var recordarCorreo by remember { mutableStateOf(true) }
@@ -259,7 +263,10 @@ fun LoginScreen(
 
                 OutlinedTextField(
                     value = correo,
-                    onValueChange = { correo = it },
+                    onValueChange = {
+                        correo = it
+                        onLimpiarError()
+                    },
                     singleLine = true,
                     placeholder = { Text("usuario@sicobra.com", color = TextoSecundario) },
                     leadingIcon = {
@@ -347,7 +354,10 @@ fun LoginScreen(
 
                 OutlinedTextField(
                     value = password,
-                    onValueChange = { password = it },
+                    onValueChange = {
+                        password = it
+                        onLimpiarError()
+                    },
                     singleLine = true,
                     placeholder = { Text("Ingresa tu contraseña", color = TextoSecundario) },
                     leadingIcon = {
@@ -415,11 +425,21 @@ fun LoginScreen(
                     )
                 }
 
+                if (errorMensaje != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = errorMensaje,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = RojoError
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Button(
-                    onClick = { onIngresar(rolSeleccionado) },
-                    enabled = formularioValido,
+                    onClick = { onIngresar(correo, password, rolSeleccionado) },
+                    enabled = formularioValido && !cargando,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = AzulPrincipal,
                         contentColor = Color.White
@@ -429,23 +449,38 @@ fun LoginScreen(
                         .fillMaxWidth()
                         .height(50.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Login,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Ingresar",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    if (cargando) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Validando...",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Login,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Ingresar",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Button(
-                    onClick = { onIngresar(rolSeleccionado) },
+                    onClick = { onIngresar(correo, password, rolSeleccionado) },
+                    enabled = !cargando,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = AzulSuave,
                         contentColor = AzulPrincipal

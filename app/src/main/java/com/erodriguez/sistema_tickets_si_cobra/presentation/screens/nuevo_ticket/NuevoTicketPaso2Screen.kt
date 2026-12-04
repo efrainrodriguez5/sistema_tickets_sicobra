@@ -46,6 +46,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -87,9 +88,10 @@ fun NuevoTicketPaso2Screen(
     areaSeleccionada: String,
     categoriaSeleccionada: String,
     prioridadSeleccionada: String,
+    enviando: Boolean = false,
     onVolver: () -> Unit,
     onEditarClasificacion: () -> Unit,
-    onEnviarTicket: () -> Unit
+    onEnviarTicket: (String) -> Unit
 ) {
     var descripcion by remember {
         mutableStateOf(
@@ -708,8 +710,8 @@ fun NuevoTicketPaso2Screen(
                 }
 
                 Button(
-                    onClick = onEnviarTicket,
-                    enabled = descripcion.isNotBlank(),
+                    onClick = { onEnviarTicket(descripcion) },
+                    enabled = descripcion.isNotBlank() && !enviando,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = AzulPrincipal,
                         contentColor = Color.White
@@ -719,17 +721,31 @@ fun NuevoTicketPaso2Screen(
                         .weight(0.62f)
                         .height(50.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = null,
-                        modifier = Modifier.size(17.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Enviar ticket",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    if (enviando) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Enviando...",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Send,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Enviar ticket",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
 

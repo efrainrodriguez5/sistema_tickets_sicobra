@@ -71,6 +71,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.erodriguez.sistema_tickets_si_cobra.R
+import com.erodriguez.sistema_tickets_si_cobra.data.remote.TicketDto
 import com.erodriguez.sistema_tickets_si_cobra.presentation.common.EtiquetaChip
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AzulOscuro
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AzulPrincipal
@@ -87,11 +88,13 @@ import kotlinx.coroutines.launch
 @Composable
 fun CalificacionScreen(
     codigo: String,
+    ticket: TicketDto? = null,
+    guardando: Boolean = false,
     onVolver: () -> Unit,
-    onCalificacionEnviada: () -> Unit,
+    onCalificacionEnviada: (Int) -> Unit,
     onTicketReabierto: () -> Unit
 ) {
-    var estrellas by remember { mutableIntStateOf(5) }
+    var estrellas by remember { mutableIntStateOf(ticket?.calificacion ?: 5) }
     val aspectosSeleccionados = remember {
         mutableStateListOf(
             "Rapidez en la respuesta",
@@ -160,7 +163,8 @@ fun CalificacionScreen(
                 ) {
                     HorizontalDivider(color = BordeSuave)
                     Button(
-                        onClick = onCalificacionEnviada,
+                        onClick = { onCalificacionEnviada(estrellas) },
+                        enabled = !guardando,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = AzulPrincipal,
                             contentColor = Color.White
@@ -277,13 +281,13 @@ fun CalificacionScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             EtiquetaChip(
-                                texto = codigo,
+                                texto = ticket?.codigo?.ifBlank { codigo } ?: codigo,
                                 colorFondo = AzulSuave,
                                 colorTexto = AzulPrincipal,
                                 icono = Icons.Default.ConfirmationNumber
                             )
                             EtiquetaChip(
-                                texto = "Cerrado / Resuelto",
+                                texto = ticket?.estado ?: "Cerrado / Resuelto",
                                 colorFondo = VerdeExito,
                                 colorTexto = Color.White,
                                 icono = Icons.Outlined.CheckCircle,
@@ -294,7 +298,8 @@ fun CalificacionScreen(
                         Spacer(modifier = Modifier.height(10.dp))
 
                         Text(
-                            text = "Falla de marcación predictiva en campaña Bancaria 2",
+                            text = ticket?.asunto?.ifBlank { "Falla de marcación predictiva en campaña Bancaria 2" }
+                                ?: "Falla de marcación predictiva en campaña Bancaria 2",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = TextoPrincipal

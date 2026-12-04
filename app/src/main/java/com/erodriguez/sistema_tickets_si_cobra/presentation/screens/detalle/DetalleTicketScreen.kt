@@ -68,7 +68,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.erodriguez.sistema_tickets_si_cobra.R
+import com.erodriguez.sistema_tickets_si_cobra.data.remote.HistorialDto
+import com.erodriguez.sistema_tickets_si_cobra.data.remote.TicketDto
 import com.erodriguez.sistema_tickets_si_cobra.presentation.common.EtiquetaChip
+import com.erodriguez.sistema_tickets_si_cobra.presentation.viewmodel.calcularTextoSla
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AmbarAdvertencia
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AmbarFondo
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AzulOscuro
@@ -93,18 +96,39 @@ private data class EventoHistorialVisual(
 @Composable
 fun DetalleTicketScreen(
     codigo: String,
+    ticket: TicketDto? = null,
+    historial: List<HistorialDto> = emptyList(),
     rolUsuario: String,
     onVolver: () -> Unit,
     onAbrirComentarios: (String) -> Unit,
-    onAbrirPorAsignar: () -> Unit
+    onAbrirPorAsignar: () -> Unit,
+    onCambiarEstado: (String, String) -> Unit = { _, _ -> }
 ) {
-    var estadoActual by remember { mutableStateOf("En proceso") }
+    var estadoActual by remember(ticket?.estado) {
+        mutableStateOf(ticket?.estado?.ifBlank { "En proceso" } ?: "En proceso")
+    }
     var mostrarHojaEstado by remember { mutableStateOf(false) }
     var tabSeleccionada by remember { mutableIntStateOf(0) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    val asuntoTicket = "Falla de marcación predictiva en campaña Bancaria 2"
+    val codigoVisible = ticket?.codigo?.ifBlank { codigo } ?: codigo
+    val asuntoTicket = ticket?.asunto?.ifBlank { "Falla de marcación predictiva en campaña Bancaria 2" }
+        ?: "Falla de marcación predictiva en campaña Bancaria 2"
+    val categoriaVisible = ticket?.categoria?.ifBlank { ticket.area.ifBlank { "Telefonía / Asterisk" } }
+        ?: "Telefonía / Asterisk"
+    val prioridadVisible = ticket?.prioridad?.ifBlank { "Alta" } ?: "Alta"
+    val solicitanteVisible = ticket?.solicitanteNombre?.ifBlank { "Carlos Mendoza" } ?: "Carlos Mendoza"
+    val tecnicoVisible = ticket?.tecnicoNombre?.ifBlank { "Sin asignar" } ?: "Sin asignar"
+    val descripcionVisible = ticket?.descripcion?.ifBlank {
+        "Desde las 09:10 AM, 18 posiciones de la campaña Bancaria 2 presentan cortes continuos al intentar enlazar llamadas salientes. Las consolas Vicidial arrojan evento de desconexión masiva y los canales SIP muestran congestión inmediata. Se verificó conectividad física y gateway de planta."
+    } ?: "Desde las 09:10 AM, 18 posiciones de la campaña Bancaria 2 presentan cortes continuos al intentar enlazar llamadas salientes. Las consolas Vicidial arrojan evento de desconexión masiva y los canales SIP muestran congestión inmediata. Se verificó conectividad física y gateway de planta."
+    val slaTexto = if (ticket != null) {
+        calcularTextoSla(ticket.slaVence, estadoActual, ticket.dentroSla).first
+    } else {
+        "SLA: 42 min restantes"
+    }
+
     val pasos = listOf("Abierto", "Asignado", "En proceso", "Cerrado")
     val pasoActual = when (estadoActual) {
         "Abierto" -> 0
@@ -113,39 +137,50 @@ fun DetalleTicketScreen(
         else -> 3
     }
 
-    val historialEventos = listOf(
-        EventoHistorialVisual(
-            titulo = "Estado actualizado a $estadoActual",
-            autor = "Diego Morales",
-            hora = "10:05 AM"
-        ),
-        EventoHistorialVisual(
-            titulo = "Nota interna TI registrada (Ticket #CL-89231)",
-            autor = "Diego Morales",
-            hora = "09:42 AM"
-        ),
-        EventoHistorialVisual(
-            titulo = "Ticket asignado a Diego Morales",
-            autor = "Efraín Rodríguez",
-            hora = "09:28 AM"
-        ),
-        EventoHistorialVisual(
-            titulo = "Ticket creado por incidente en Vicidial",
-            autor = "Carlos Mendoza",
-            hora = "09:24 AM"
+    val historialEventos = if (historial.isNotEmpty()) {
+        historial.map { item ->
+            EventoHistorialVisual(
+                titulo = item.accion.ifBlank { "Estado: ${item.estadoNuevo ?: estadoActual}" },
+                autor = item.responsable.ifBlank { "Soporte TI" },
+                hora = item.fecha.take(16).replace("T", " ")
+            )
+        }
+    } else {
+        listOf(
+            EventoHistorialVisual(
+                titulo = "Estado actualizado a $estadoActual",
+                autor = "Diego Morales",
+                hora = "10:05 AM"
+            ),
+            EventoHistorialVisual(
+                titulo = "Nota interna TI registrada (Ticket #CL-89231)",
+                autor = "Diego Morales",
+                hora = "09:42 AM"
+            ),
+            EventoHistorialVisual(
+                titulo = "Ticket asignado a Diego Morales",
+                autor = "Efraín Rodríguez",
+                hora = "09:28 AM"
+            ),
+            EventoHistorialVisual(
+                titulo = "Ticket creado por incidente en Vicidial",
+                autor = "Carlos Mendoza",
+                hora = "09:24 AM"
+            )
         )
-    )
+    }
 
     if (mostrarHojaEstado) {
         HojaEstadoSolucion(
-            codigo = codigo,
+            codigo = codigoVisible,
             asunto = asuntoTicket,
             estadoInicial = estadoActual,
             onDismiss = { mostrarHojaEstado = false },
-            onGuardar = { nuevoEstado, _, _ ->
+            onGuardar = { nuevoEstado, _, solucionTexto ->
                 val estadoPrevio = estadoActual
                 estadoActual = nuevoEstado
                 mostrarHojaEstado = false
+                onCambiarEstado(nuevoEstado, solucionTexto)
                 scope.launch {
                     val resultado = snackbarHostState.showSnackbar(
                         message = "Estado actualizado a $nuevoEstado",
@@ -154,6 +189,7 @@ fun DetalleTicketScreen(
                     )
                     if (resultado == SnackbarResult.ActionPerformed) {
                         estadoActual = estadoPrevio
+                        onCambiarEstado(estadoPrevio, "")
                     }
                 }
             }
@@ -300,12 +336,12 @@ fun DetalleTicketScreen(
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         EtiquetaChip(
-                            texto = "INCIDENCIA",
+                            texto = codigoVisible,
                             colorFondo = AzulSuave,
                             colorTexto = AzulPrincipal
                         )
                         EtiquetaChip(
-                            texto = "SLA: 42 min restantes",
+                            texto = slaTexto,
                             colorFondo = RojoFondo,
                             colorTexto = RojoError,
                             esRedondeado = true
@@ -463,13 +499,13 @@ fun DetalleTicketScreen(
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             EtiquetaChip(
-                                texto = "Telefonía / Asterisk",
+                                texto = categoriaVisible,
                                 colorFondo = AzulSuave,
                                 colorTexto = AzulPrincipal,
                                 icono = Icons.Outlined.HeadsetMic
                             )
                             EtiquetaChip(
-                                texto = "Prioridad Alta",
+                                texto = "Prioridad $prioridadVisible",
                                 colorFondo = RojoFondo,
                                 colorTexto = RojoError,
                                 icono = Icons.Outlined.Flag
@@ -509,7 +545,7 @@ fun DetalleTicketScreen(
                                             color = TextoSecundario
                                         )
                                         Text(
-                                            text = "Carlos Mendoza",
+                                            text = solicitanteVisible,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = TextoPrincipal
@@ -556,7 +592,7 @@ fun DetalleTicketScreen(
                                             color = TextoSecundario
                                         )
                                         Text(
-                                            text = "Diego Morales",
+                                            text = tecnicoVisible,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = TextoPrincipal
@@ -598,7 +634,7 @@ fun DetalleTicketScreen(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = "Desde las 09:10 AM, 18 posiciones de la campaña Bancaria 2 presentan cortes continuos al intentar enlazar llamadas salientes. Las consolas Vicidial arrojan evento de desconexión masiva y los canales SIP muestran congestión inmediata. Se verificó conectividad física y gateway de planta.",
+                            text = descripcionVisible,
                             fontSize = 13.sp,
                             color = TextoPrincipal,
                             lineHeight = 19.sp

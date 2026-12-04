@@ -65,6 +65,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.erodriguez.sistema_tickets_si_cobra.R
+import com.erodriguez.sistema_tickets_si_cobra.data.remote.UsuarioDto
 import com.erodriguez.sistema_tickets_si_cobra.presentation.common.EtiquetaChip
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AzulPrincipal
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AzulSuave
@@ -81,7 +82,9 @@ import com.erodriguez.sistema_tickets_si_cobra.ui.theme.VerdeFondo
 
 @Composable
 fun PerfilScreen(
+    usuario: UsuarioDto? = null,
     rolUsuario: String = "Jefe de TI",
+    ticketsAbiertos: Int = 2,
     onCerrarSesion: () -> Unit,
     onCambiarPassword: () -> Unit = {},
     onAbrirAvisos: () -> Unit = {}
@@ -225,7 +228,7 @@ fun PerfilScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Efraín Rodríguez",
+                                    text = usuario?.nombre?.ifBlank { "Efraín Rodríguez" } ?: "Efraín Rodríguez",
                                     fontSize = 17.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = TextoPrincipal
@@ -261,7 +264,7 @@ fun PerfilScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "e.rodriguez@sicobra.com",
+                            text = usuario?.correo?.ifBlank { "e.rodriguez@sicobra.com" } ?: "e.rodriguez@sicobra.com",
                             fontSize = 13.sp,
                             color = TextoPrincipal
                         )
@@ -313,7 +316,7 @@ fun PerfilScreen(
                                         color = TextoSecundario
                                     )
                                     Text(
-                                        text = "2 Pendientes",
+                                        text = "$ticketsAbiertos Pendientes",
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = TextoPrincipal

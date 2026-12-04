@@ -64,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.erodriguez.sistema_tickets_si_cobra.R
+import com.erodriguez.sistema_tickets_si_cobra.data.remote.ArticuloDto
 import com.erodriguez.sistema_tickets_si_cobra.presentation.common.EtiquetaChip
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AzulOscuro
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AzulPrincipal
@@ -80,12 +81,15 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun AutoayudaScreen(
+    articulo: ArticuloDto? = null,
     onVolver: () -> Unit,
-    onResuelto: () -> Unit,
+    onResuelto: (String) -> Unit,
     onReportarTicket: () -> Unit
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val idArticuloActual = articulo?.idArticulos?.ifBlank { "909514e6-7ff8-5880-8d4f-76c99abbb83b" }
+        ?: "909514e6-7ff8-5880-8d4f-76c99abbb83b"
 
     Scaffold(
         containerColor = FondoPantalla,
@@ -95,7 +99,7 @@ fun AutoayudaScreen(
                 Column(modifier = Modifier.navigationBarsPadding()) {
                     HorizontalDivider(color = BordeSuave)
                     Button(
-                        onClick = onResuelto,
+                        onClick = { onResuelto(idArticuloActual) },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = AzulPrincipal,
                             contentColor = Color.White
@@ -282,12 +286,23 @@ fun AutoayudaScreen(
                 }
 
                 Text(
-                    text = "Cómo reiniciar el softphone Vicidial en 3 pasos y recuperar audio en llamadas",
+                    text = articulo?.titulo?.ifBlank {
+                        "Cómo reiniciar el softphone Vicidial en 3 pasos y recuperar audio en llamadas"
+                    } ?: "Cómo reiniciar el softphone Vicidial en 3 pasos y recuperar audio en llamadas",
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextoPrincipal,
                     lineHeight = 25.sp
                 )
+
+                if (!articulo?.resumen.isNullOrBlank()) {
+                    Text(
+                        text = articulo!!.resumen,
+                        fontSize = 13.sp,
+                        color = TextoSecundario,
+                        lineHeight = 18.sp
+                    )
+                }
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -299,7 +314,11 @@ fun AutoayudaScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Tiempo estimado: 2 min · Actualizado hace 3 días",
+                            text = if (articulo != null && articulo.vecesUtil > 0) {
+                                "Tiempo estimado: 2 min · Útil para ${articulo.vecesUtil} colaboradores"
+                            } else {
+                                "Tiempo estimado: 2 min · Actualizado hace 3 días"
+                            },
                             fontSize = 12.sp,
                             color = TextoSecundario
                         )

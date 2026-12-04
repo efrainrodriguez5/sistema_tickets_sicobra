@@ -71,6 +71,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.erodriguez.sistema_tickets_si_cobra.data.remote.AreaDto
+import com.erodriguez.sistema_tickets_si_cobra.data.remote.ArticuloDto
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AzulPrincipal
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AzulSuave
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.BordeSuave
@@ -82,6 +84,7 @@ import com.erodriguez.sistema_tickets_si_cobra.ui.theme.TextoSecundario
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.VerdeExito
 
 private data class GuiaSugeridaVisual(
+    val idArticulo: String,
     val titulo: String,
     val icono: ImageVector
 )
@@ -93,47 +96,78 @@ fun NuevoTicketPaso1Screen(
     categoriaSeleccionada: String,
     prioridadSeleccionada: String,
     asunto: String,
+    areasCatalogo: List<AreaDto> = emptyList(),
+    articulosSugeridos: List<ArticuloDto> = emptyList(),
     onAreaChange: (String) -> Unit,
     onCategoriaChange: (String) -> Unit,
     onPrioridadChange: (String) -> Unit,
     onAsuntoChange: (String) -> Unit,
+    onBuscarArticulos: (String) -> Unit = {},
     onVolver: () -> Unit,
     onContinuar: () -> Unit,
-    onAbrirAutoayuda: () -> Unit = {}
+    onAbrirAutoayuda: (String) -> Unit = {}
 ) {
     var menuAreaAbierto by remember { mutableStateOf(false) }
     var menuCategoriaAbierto by remember { mutableStateOf(false) }
     var mostrarDialogoDescartar by remember { mutableStateOf(false) }
 
-    val areas = listOf(
+    val areasPorDefecto = listOf(
         "Campaña y Telefonía",
         "CRM Cobranzas",
         "Hardware / Periféricos",
         "Redes y VPN",
         "Sistemas Core"
     )
-    val categorias = listOf(
+    val categoriasPorDefecto = listOf(
         "Marcador Predictivo",
         "Acceso / Contraseña",
         "Falla de Audio / Diadema",
         "Caída de VPN",
         "Lentitud en CRM"
     )
+    val areas = if (areasCatalogo.isNotEmpty()) {
+        areasCatalogo.map { it.nombre }
+    } else {
+        areasPorDefecto
+    }
+    val categorias = areasCatalogo.firstOrNull { it.nombre == areaSeleccionada }
+        ?.categorias
+        ?.takeIf { it.isNotEmpty() }
+        ?: categoriasPorDefecto
     val prioridades = listOf("Baja", "Media", "Alta")
-    val guiasSugeridas = listOf(
+    val guiasPorDefecto = listOf(
         GuiaSugeridaVisual(
+            idArticulo = "909514e6-7ff8-5880-8d4f-76c99abbb83b",
             titulo = "Reinicio y configuración del softphone...",
             icono = Icons.Outlined.HeadsetMic
         ),
         GuiaSugeridaVisual(
+            idArticulo = "909514e6-7ff8-5880-8d4f-76c99abbb83b",
             titulo = "Guía de prueba y calibración de audio...",
             icono = Icons.AutoMirrored.Outlined.VolumeOff
         ),
         GuiaSugeridaVisual(
+            idArticulo = "909514e6-7ff8-5880-8d4f-76c99abbb83b",
             titulo = "Desbloqueo de cola en Marcador Predictivo...",
             icono = Icons.Outlined.SyncProblem
         )
     )
+    val guiasSugeridas = if (articulosSugeridos.isNotEmpty()) {
+        articulosSugeridos.take(3).mapIndexed { index, art ->
+            val icono = when (index % 3) {
+                0 -> Icons.Outlined.HeadsetMic
+                1 -> Icons.AutoMirrored.Outlined.VolumeOff
+                else -> Icons.Outlined.SyncProblem
+            }
+            GuiaSugeridaVisual(
+                idArticulo = art.idArticulos,
+                titulo = art.titulo,
+                icono = icono
+            )
+        }
+    } else {
+        guiasPorDefecto
+    }
 
     val puedeContinuar = areaSeleccionada.isNotBlank() &&
         categoriaSeleccionada.isNotBlank() &&
@@ -560,7 +594,12 @@ fun NuevoTicketPaso1Screen(
 
             OutlinedTextField(
                 value = asunto,
-                onValueChange = { if (it.length <= 80) onAsuntoChange(it) },
+                onValueChange = {
+                    if (it.length <= 80) {
+                        onAsuntoChange(it)
+                        onBuscarArticulos(it)
+                    }
+                },
                 singleLine = true,
                 placeholder = { Text("Describe brevemente la incidencia", color = TextoSecundario) },
                 shape = RoundedCornerShape(12.dp),
@@ -670,7 +709,7 @@ fun NuevoTicketPaso1Screen(
                                     border = BorderStroke(1.dp, BordeSuave),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { onAbrirAutoayuda() }
+                                        .clickable { onAbrirAutoayuda(guia.idArticulo) }
                                 ) {
                                     Row(
                                         modifier = Modifier

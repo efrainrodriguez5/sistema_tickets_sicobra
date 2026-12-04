@@ -1,6 +1,7 @@
 package com.erodriguez.sistema_tickets_si_cobra.presentation.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,18 +24,19 @@ import com.erodriguez.sistema_tickets_si_cobra.presentation.screens.nuevo_ticket
 import com.erodriguez.sistema_tickets_si_cobra.presentation.screens.perfil.PerfilScreen
 import com.erodriguez.sistema_tickets_si_cobra.presentation.screens.recuperar.RecuperarPasswordScreen
 import com.erodriguez.sistema_tickets_si_cobra.presentation.screens.tickets.MisTicketsScreen
+import com.erodriguez.sistema_tickets_si_cobra.presentation.viewmodel.SicobraUiState
+import com.erodriguez.sistema_tickets_si_cobra.presentation.viewmodel.SicobraViewModel
 
 @Composable
 fun AppNavigation(
     navController: NavHostController,
-    rolUsuario: String,
-    onRolSeleccionado: (String) -> Unit
+    viewModel: SicobraViewModel,
+    uiState: SicobraUiState
 ) {
     var areaTicket by remember { mutableStateOf("Campaña y Telefonía") }
     var categoriaTicket by remember { mutableStateOf("Marcador Predictivo") }
     var prioridadTicket by remember { mutableStateOf("Alta") }
     var asuntoTicket by remember { mutableStateOf("Falla de audio en llamadas de cobranza") }
-    var ticketRecienCreado by remember { mutableStateOf<String?>(null) }
 
     fun volverAMisTickets() {
         if (!navController.popBackStack(RutasNav.MIS_TICKETS, false)) {
@@ -51,11 +53,15 @@ fun AppNavigation(
     ) {
         composable(RutasNav.LOGIN) {
             LoginScreen(
-                onIngresar = { rol ->
-                    onRolSeleccionado(rol)
-                    val destino = if (rol == "Jefe de TI") RutasNav.DASHBOARD else RutasNav.MIS_TICKETS
-                    navController.navigate(destino) {
-                        popUpTo(RutasNav.LOGIN) { inclusive = true }
+                cargando = uiState.cargandoLogin,
+                errorMensaje = uiState.errorLogin,
+                onLimpiarError = { viewModel.limpiarErrorLogin() },
+                onIngresar = { correo, password, _ ->
+                    viewModel.iniciarSesion(correo, password) { rolReal ->
+                        val destino = if (rolReal == "Jefe de TI") RutasNav.DASHBOARD else RutasNav.MIS_TICKETS
+                        navController.navigate(destino) {
+                            popUpTo(RutasNav.LOGIN) { inclusive = true }
+                        }
                     }
                 },
                 onOlvidePassword = {
@@ -74,9 +80,13 @@ fun AppNavigation(
 
         composable(RutasNav.MIS_TICKETS) {
             MisTicketsScreen(
-                rolUsuario = rolUsuario,
-                ticketRecienCreado = ticketRecienCreado,
-                onConsumirTicketCreado = { ticketRecienCreado = null },
+                rolUsuario = uiState.rolUsuario,
+                ticketsDto = uiState.tickets,
+                cargando = uiState.cargandoTickets,
+                errorMensaje = uiState.errorTickets,
+                ticketRecienCreado = uiState.ticketRecienCreado,
+                onRefrescar = { viewModel.recargarTickets() },
+                onConsumirTicketCreado = { viewModel.consumirTicketCreado() },
                 onAbrirAvisos = {
                     navController.navigate(RutasNav.AVISOS) {
                         launchSingleTop = true
@@ -87,11 +97,11 @@ fun AppNavigation(
                         launchSingleTop = true
                     }
                 },
-                onTicketClick = { codigo ->
-                    navController.navigate(RutasNav.detalleTicket(codigo))
+                onTicketClick = { idOrCodigo ->
+                    navController.navigate(RutasNav.detalleTicket(idOrCodigo))
                 },
-                onCalificarTicket = { codigo ->
-                    navController.navigate(RutasNav.calificacion(codigo))
+                onCalificarTicket = { idOrCodigo ->
+                    navController.navigate(RutasNav.calificacion(idOrCodigo))
                 },
                 onAbrirPorAsignar = {
                     navController.navigate(RutasNav.POR_ASIGNAR)
@@ -101,6 +111,7 @@ fun AppNavigation(
 
         composable(RutasNav.DASHBOARD) {
             DashboardScreen(
+                ticketsDto = uiState.tickets,
                 onExportarPdf = {
                     navController.navigate(RutasNav.EXPORTAR_REPORTE)
                 },
@@ -140,9 +151,13 @@ fun AppNavigation(
         }
 
         composable(RutasNav.PERFIL) {
+            val abiertos = uiState.tickets.count { it.estado != "Cerrado" }
             PerfilScreen(
-                rolUsuario = rolUsuario,
+                usuario = uiState.usuarioActual,
+                rolUsuario = uiState.rolUsuario,
+                ticketsAbiertos = abiertos,
                 onCerrarSesion = {
+                    viewModel.cerrarSesion()
                     navController.navigate(RutasNav.LOGIN) {
                         popUpTo(0) { inclusive = true }
                     }
@@ -159,23 +174,41 @@ fun AppNavigation(
         }
 
         composable(RutasNav.NUEVO_TICKET_PASO_1) {
+            LaunchedEffect(uiState.areas) {
+                if (uiState.areas.isNotEmpty() && uiState.areas.none { it.nombre == areaTicket }) {
+                    val primera = uiState.areas.first()
+                    areaTicket = primera.nombre
+                    if (primera.categorias.isNotEmpty()) {
+                        categoriaTicket = primera.categorias.first()
+                    }
+                }
+            }
             NuevoTicketPaso1Screen(
                 areaSeleccionada = areaTicket,
                 categoriaSeleccionada = categoriaTicket,
                 prioridadSeleccionada = prioridadTicket,
                 asunto = asuntoTicket,
-                onAreaChange = { areaTicket = it },
+                areasCatalogo = uiState.areas,
+                articulosSugeridos = uiState.articulosSugeridos,
+                onAreaChange = { nuevaArea ->
+                    areaTicket = nuevaArea
+                    val cats = uiState.areas.firstOrNull { it.nombre == nuevaArea }?.categorias
+                    if (!cats.isNullOrEmpty()) {
+                        categoriaTicket = cats.first()
+                    }
+                },
                 onCategoriaChange = { categoriaTicket = it },
                 onPrioridadChange = { prioridadTicket = it },
                 onAsuntoChange = { asuntoTicket = it },
+                onBuscarArticulos = { texto -> viewModel.buscarArticulos(texto) },
                 onVolver = {
                     navController.popBackStack()
                 },
                 onContinuar = {
                     navController.navigate(RutasNav.NUEVO_TICKET_PASO_2)
                 },
-                onAbrirAutoayuda = {
-                    navController.navigate(RutasNav.AUTOAYUDA)
+                onAbrirAutoayuda = { idArt ->
+                    navController.navigate(RutasNav.autoayuda(idArt))
                 }
             )
         }
@@ -185,26 +218,43 @@ fun AppNavigation(
                 areaSeleccionada = areaTicket,
                 categoriaSeleccionada = categoriaTicket,
                 prioridadSeleccionada = prioridadTicket,
+                enviando = uiState.creandoTicket,
                 onVolver = {
                     navController.popBackStack()
                 },
                 onEditarClasificacion = {
                     navController.popBackStack()
                 },
-                onEnviarTicket = {
-                    ticketRecienCreado = "TKT-2048"
-                    volverAMisTickets()
+                onEnviarTicket = { descripcion ->
+                    viewModel.crearTicket(
+                        area = areaTicket,
+                        categoria = categoriaTicket,
+                        prioridad = prioridadTicket,
+                        asunto = asuntoTicket,
+                        descripcion = descripcion,
+                        onCreado = { volverAMisTickets() },
+                        onError = { volverAMisTickets() }
+                    )
                 }
             )
         }
 
-        composable(RutasNav.AUTOAYUDA) {
+        composable(RutasNav.AUTOAYUDA) { backStackEntry ->
+            val idArt = backStackEntry.arguments?.getString("id") ?: "default"
+            LaunchedEffect(idArt) {
+                viewModel.cargarArticulo(idArt)
+            }
             AutoayudaScreen(
+                articulo = uiState.articuloDetalle,
                 onVolver = {
                     navController.popBackStack()
                 },
-                onResuelto = {
-                    volverAMisTickets()
+                onResuelto = { idArticulo ->
+                    viewModel.marcarArticuloUtil(
+                        idArticulo = idArticulo,
+                        onExito = { volverAMisTickets() },
+                        onError = { volverAMisTickets() }
+                    )
                 },
                 onReportarTicket = {
                     navController.popBackStack()
@@ -214,9 +264,18 @@ fun AppNavigation(
 
         composable(RutasNav.DETALLE_TICKET) { backStackEntry ->
             val codigo = backStackEntry.arguments?.getString("codigo") ?: "TKT-1024"
+            LaunchedEffect(codigo) {
+                viewModel.cargarDetalleTicket(codigo)
+            }
+            val ticketActual = uiState.ticketDetalle?.takeIf {
+                it.idTickets == codigo || it.codigo == codigo
+            } ?: uiState.tickets.firstOrNull { it.idTickets == codigo || it.codigo == codigo }
+
             DetalleTicketScreen(
                 codigo = codigo,
-                rolUsuario = rolUsuario,
+                ticket = ticketActual,
+                historial = uiState.historialDetalle,
+                rolUsuario = uiState.rolUsuario,
                 onVolver = {
                     navController.popBackStack()
                 },
@@ -225,6 +284,16 @@ fun AppNavigation(
                 },
                 onAbrirPorAsignar = {
                     navController.navigate(RutasNav.POR_ASIGNAR)
+                },
+                onCambiarEstado = { nuevoEstado, solucion ->
+                    val idReal = ticketActual?.idTickets ?: codigo
+                    viewModel.actualizarEstadoTicket(
+                        idTicket = idReal,
+                        nuevoEstado = nuevoEstado,
+                        solucion = solucion,
+                        onExito = {},
+                        onError = {}
+                    )
                 }
             )
         }
@@ -241,11 +310,22 @@ fun AppNavigation(
 
         composable(RutasNav.POR_ASIGNAR) {
             AsignacionTicketsScreen(
+                ticketsDto = uiState.tickets,
+                tecnicosDto = uiState.tecnicos,
+                onAsignarTecnico = { idTicket, idTecnico, nombreTecnico ->
+                    viewModel.asignarTecnico(
+                        idTicket = idTicket,
+                        tecnicoId = idTecnico,
+                        tecnicoNombre = nombreTecnico,
+                        onExito = {},
+                        onError = {}
+                    )
+                },
                 onVolver = {
                     navController.popBackStack()
                 },
-                onVerDetalle = { codigo ->
-                    navController.navigate(RutasNav.detalleTicket(codigo))
+                onVerDetalle = { idOrCodigo ->
+                    navController.navigate(RutasNav.detalleTicket(idOrCodigo))
                 }
             )
         }
@@ -260,16 +340,32 @@ fun AppNavigation(
 
         composable(RutasNav.CALIFICACION) { backStackEntry ->
             val codigo = backStackEntry.arguments?.getString("codigo") ?: "TKT-2048"
+            val ticketActual = uiState.tickets.firstOrNull {
+                it.idTickets == codigo || it.codigo == codigo
+            }
             CalificacionScreen(
                 codigo = codigo,
+                ticket = ticketActual,
+                guardando = uiState.guardandoOperacion,
                 onVolver = {
                     navController.popBackStack()
                 },
-                onCalificacionEnviada = {
-                    volverAMisTickets()
+                onCalificacionEnviada = { estrellas ->
+                    val idReal = ticketActual?.idTickets ?: codigo
+                    viewModel.calificarTicket(
+                        idTicket = idReal,
+                        estrellas = estrellas,
+                        onExito = { volverAMisTickets() },
+                        onError = { volverAMisTickets() }
+                    )
                 },
                 onTicketReabierto = {
-                    volverAMisTickets()
+                    val idReal = ticketActual?.idTickets ?: codigo
+                    viewModel.reabrirTicket(
+                        idTicket = idReal,
+                        onExito = { volverAMisTickets() },
+                        onError = { volverAMisTickets() }
+                    )
                 }
             )
         }

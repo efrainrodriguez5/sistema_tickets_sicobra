@@ -80,7 +80,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.erodriguez.sistema_tickets_si_cobra.R
+import com.erodriguez.sistema_tickets_si_cobra.data.remote.TicketDto
+import com.erodriguez.sistema_tickets_si_cobra.data.remote.UsuarioDto
 import com.erodriguez.sistema_tickets_si_cobra.presentation.common.EtiquetaChip
+import com.erodriguez.sistema_tickets_si_cobra.presentation.viewmodel.calcularTextoSla
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AmbarAdvertencia
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AmbarFondo
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AzulOscuro
@@ -99,6 +102,7 @@ import com.erodriguez.sistema_tickets_si_cobra.ui.theme.VerdeFondo
 import kotlinx.coroutines.launch
 
 private data class TicketPorAsignarVisual(
+    val idTicket: String = "",
     val codigo: String,
     val prioridad: String,
     val asunto: String,
@@ -110,6 +114,7 @@ private data class TicketPorAsignarVisual(
 )
 
 private data class TecnicoTurnoVisual(
+    val idTecnico: String = "",
     val nombre: String,
     val iniciales: String,
     val especialidad: String,
@@ -122,112 +127,154 @@ private data class TecnicoTurnoVisual(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AsignacionTicketsScreen(
+    ticketsDto: List<TicketDto> = emptyList(),
+    tecnicosDto: List<UsuarioDto> = emptyList(),
+    onAsignarTecnico: (String, String, String) -> Unit = { _, _, _ -> },
     onVolver: () -> Unit,
     onVerDetalle: (String) -> Unit
 ) {
-    val colaTickets = remember {
-        mutableStateListOf(
-            TicketPorAsignarVisual(
-                codigo = "TKT-1028",
-                prioridad = "Crítica",
-                asunto = "Caída de troncal SIP principal en campaña Banorte",
-                ubicacion = "Telefonía IP • Edificio B • Piso 3",
-                tiempo = "12 min",
-                enRiesgo = true,
-                icono = Icons.Outlined.HeadsetMic
-            ),
-            TicketPorAsignarVisual(
-                codigo = "TKT-1029",
-                prioridad = "Alta",
-                asunto = "Falla de inicio de sesión en CRM Cobranza Móvil",
-                ubicacion = "Sistemas Core • 18 agentes afectados",
-                tiempo = "25 min",
-                enRiesgo = false,
-                icono = Icons.Outlined.Storage
-            ),
-            TicketPorAsignarVisual(
-                codigo = "TKT-1030",
-                prioridad = "Media",
-                asunto = "Reconfiguración de puerto de red en Estación 24",
-                ubicacion = "Hardware • Terminal POS-04",
-                tiempo = "40 min",
-                enRiesgo = false,
-                icono = Icons.Outlined.Devices
-            ),
-            TicketPorAsignarVisual(
-                codigo = "TKT-1031",
-                prioridad = "Baja",
-                asunto = "Actualización de certificado SSL en servidor de pruebas",
-                ubicacion = "Infraestructura • Ambiente QA",
-                tiempo = "55 min",
-                enRiesgo = false,
-                icono = Icons.Outlined.Dns
+    val colaTickets = remember(ticketsDto) {
+        if (ticketsDto.isNotEmpty()) {
+            ticketsDto
+                .filter { it.estado != "Cerrado" }
+                .sortedBy { if (it.tecnicoNombre.isNullOrBlank()) 0 else 1 }
+                .map { t ->
+                    val (tiempoSla, enRiesgo) = calcularTextoSla(t.slaVence, t.estado, t.dentroSla)
+                    TicketPorAsignarVisual(
+                        idTicket = t.idTickets,
+                        codigo = t.codigo.ifBlank { t.idTickets.take(8) },
+                        prioridad = t.prioridad.ifBlank { "Media" },
+                        asunto = t.asunto,
+                        ubicacion = "${t.area} • ${t.categoria}",
+                        tiempo = tiempoSla,
+                        enRiesgo = enRiesgo,
+                        icono = Icons.Outlined.HeadsetMic,
+                        tecnicoActual = t.tecnicoNombre?.takeIf { it.isNotBlank() }
+                    )
+                }.toMutableList()
+        } else {
+            mutableStateListOf(
+                TicketPorAsignarVisual(
+                    idTicket = "TKT-1028",
+                    codigo = "TKT-1028",
+                    prioridad = "Crítica",
+                    asunto = "Caída de troncal SIP principal en campaña Banorte",
+                    ubicacion = "Telefonía IP • Edificio B • Piso 3",
+                    tiempo = "12 min",
+                    enRiesgo = true,
+                    icono = Icons.Outlined.HeadsetMic
+                ),
+                TicketPorAsignarVisual(
+                    idTicket = "TKT-1029",
+                    codigo = "TKT-1029",
+                    prioridad = "Alta",
+                    asunto = "Falla de inicio de sesión en CRM Cobranza Móvil",
+                    ubicacion = "Sistemas Core • 18 agentes afectados",
+                    tiempo = "25 min",
+                    enRiesgo = false,
+                    icono = Icons.Outlined.Storage
+                ),
+                TicketPorAsignarVisual(
+                    idTicket = "TKT-1030",
+                    codigo = "TKT-1030",
+                    prioridad = "Media",
+                    asunto = "Reconfiguración de puerto de red en Estación 24",
+                    ubicacion = "Hardware • Terminal POS-04",
+                    tiempo = "40 min",
+                    enRiesgo = false,
+                    icono = Icons.Outlined.Devices
+                ),
+                TicketPorAsignarVisual(
+                    idTicket = "TKT-1031",
+                    codigo = "TKT-1031",
+                    prioridad = "Baja",
+                    asunto = "Actualización de certificado SSL en servidor de pruebas",
+                    ubicacion = "Infraestructura • Ambiente QA",
+                    tiempo = "55 min",
+                    enRiesgo = false,
+                    icono = Icons.Outlined.Dns
+                )
             )
-        )
+        }
     }
 
-    val tecnicos = remember {
-        mutableStateListOf(
-            TecnicoTurnoVisual(
-                nombre = "Diego Morales",
-                iniciales = "DM",
-                especialidad = "Especialidad: Redes y Telefonía IP",
-                disponibilidad = "Disp. ahora",
-                tipoDisponibilidad = "VERDE",
-                ticketsActivos = 2,
-                nivelCarga = "Carga baja"
-            ),
-            TecnicoTurnoVisual(
-                nombre = "Miguel Á. Torres",
-                iniciales = "MT",
-                especialidad = "Especialidad: Telefonía y Asterisk",
-                disponibilidad = "En 15 min",
-                tipoDisponibilidad = "AMBAR",
-                ticketsActivos = 3,
-                nivelCarga = "Carga media"
-            ),
-            TecnicoTurnoVisual(
-                nombre = "Carlos Mendoza",
-                iniciales = "CM",
-                especialidad = "Especialidad: Hardware y Redes",
-                disponibilidad = "En turno",
-                tipoDisponibilidad = "GRIS",
-                ticketsActivos = 4,
-                nivelCarga = "Carga media"
-            ),
-            TecnicoTurnoVisual(
-                nombre = "Laura Soto",
-                iniciales = "LS",
-                especialidad = "Especialidad: CRM y Bases de Datos",
-                disponibilidad = "Disp. ahora",
-                tipoDisponibilidad = "VERDE",
-                ticketsActivos = 2,
-                nivelCarga = "Carga baja"
+    val tecnicos = remember(tecnicosDto, ticketsDto) {
+        if (tecnicosDto.isNotEmpty()) {
+            tecnicosDto.map { tec ->
+                val activos = ticketsDto.count {
+                    (it.tecnicoId == tec.idUsuarios || it.tecnicoNombre == tec.nombre) && it.estado != "Cerrado"
+                }
+                val iniciales = tec.nombre.split(" ").filter { it.isNotBlank() }.take(2)
+                    .joinToString("") { it.take(1).uppercase() }
+                TecnicoTurnoVisual(
+                    idTecnico = tec.idUsuarios,
+                    nombre = tec.nombre,
+                    iniciales = iniciales.ifBlank { "TI" },
+                    especialidad = tec.correo,
+                    disponibilidad = if (activos <= 2) "Disp. ahora" else "En turno",
+                    tipoDisponibilidad = if (activos <= 2) "VERDE" else "AMBAR",
+                    ticketsActivos = activos,
+                    nivelCarga = if (activos <= 2) "Carga baja" else "Carga media"
+                )
+            }
+        } else {
+            listOf(
+                TecnicoTurnoVisual(
+                    idTecnico = "9809c249-32f6-586f-92e7-34f40a216d45",
+                    nombre = "Diego Morales",
+                    iniciales = "DM",
+                    especialidad = "Especialidad: Redes y Telefonía IP",
+                    disponibilidad = "Disp. ahora",
+                    tipoDisponibilidad = "VERDE",
+                    ticketsActivos = 2,
+                    nivelCarga = "Carga baja"
+                ),
+                TecnicoTurnoVisual(
+                    idTecnico = "tec-2",
+                    nombre = "Miguel Á. Torres",
+                    iniciales = "MT",
+                    especialidad = "Especialidad: Telefonía y Asterisk",
+                    disponibilidad = "En 15 min",
+                    tipoDisponibilidad = "AMBAR",
+                    ticketsActivos = 3,
+                    nivelCarga = "Carga media"
+                ),
+                TecnicoTurnoVisual(
+                    idTecnico = "tec-3",
+                    nombre = "Carlos Mendoza",
+                    iniciales = "CM",
+                    especialidad = "Especialidad: Hardware y Redes",
+                    disponibilidad = "En turno",
+                    tipoDisponibilidad = "GRIS",
+                    ticketsActivos = 4,
+                    nivelCarga = "Carga media"
+                ),
+                TecnicoTurnoVisual(
+                    idTecnico = "tec-4",
+                    nombre = "Laura Soto",
+                    iniciales = "LS",
+                    especialidad = "Especialidad: CRM y Bases de Datos",
+                    disponibilidad = "Disp. ahora",
+                    tipoDisponibilidad = "VERDE",
+                    ticketsActivos = 2,
+                    nivelCarga = "Carga baja"
+                )
             )
-        )
+        }
     }
 
     var ticketSeleccionado by remember { mutableStateOf<TicketPorAsignarVisual?>(null) }
     var busquedaTecnico by remember { mutableStateOf("") }
-    var tecnicoSeleccionadoNombre by remember { mutableStateOf("Diego Morales") }
+    var tecnicoSeleccionadoNombre by remember { mutableStateOf(tecnicos.firstOrNull()?.nombre ?: "Diego Morales") }
     var mostrarConfirmacionReasignacion by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     fun aplicarAsignacion(ticket: TicketPorAsignarVisual, nombreTecnico: String) {
-        val idxTicket = colaTickets.indexOfFirst { it.codigo == ticket.codigo }
-        if (idxTicket != -1) {
-            colaTickets[idxTicket] = ticket.copy(tecnicoActual = nombreTecnico)
-        }
-        val idxTecnico = tecnicos.indexOfFirst { it.nombre == nombreTecnico }
-        if (idxTecnico != -1) {
-            val actual = tecnicos[idxTecnico]
-            val nuevaCantidad = actual.ticketsActivos + 1
-            tecnicos[idxTecnico] = actual.copy(
-                ticketsActivos = nuevaCantidad,
-                nivelCarga = if (nuevaCantidad <= 2) "Carga baja" else "Carga media"
-            )
+        val tecObj = tecnicos.firstOrNull { it.nombre == nombreTecnico }
+        if (ticket.idTicket.isNotBlank() && tecObj != null && tecObj.idTecnico.isNotBlank()) {
+            onAsignarTecnico(ticket.idTicket, tecObj.idTecnico, tecObj.nombre)
         }
         ticketSeleccionado = null
         mostrarConfirmacionReasignacion = false
@@ -783,7 +830,7 @@ fun AsignacionTicketsScreen(
                         border = BorderStroke(1.dp, BordeSuave),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onVerDetalle(ticket.codigo) }
+                            .clickable { onVerDetalle(ticket.idTicket.ifBlank { ticket.codigo }) }
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Row(

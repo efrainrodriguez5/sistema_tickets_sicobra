@@ -58,6 +58,7 @@ import com.erodriguez.sistema_tickets_si_cobra.ui.theme.VerdeExito
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.VerdeFondo
 
 data class TicketVisual(
+    val idTicket: String = "",
     val codigo: String,
     val prioridad: String,
     val estado: String,

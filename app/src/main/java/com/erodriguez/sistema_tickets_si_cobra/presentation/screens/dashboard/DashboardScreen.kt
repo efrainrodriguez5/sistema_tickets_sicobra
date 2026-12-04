@@ -68,7 +68,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.erodriguez.sistema_tickets_si_cobra.R
+import com.erodriguez.sistema_tickets_si_cobra.data.remote.TicketDto
 import com.erodriguez.sistema_tickets_si_cobra.presentation.common.EtiquetaChip
+import java.util.Locale
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AmbarAdvertencia
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AzulOscuro
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.AzulPrincipal
@@ -107,6 +109,7 @@ private data class AreaBpoVisual(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
+    ticketsDto: List<TicketDto> = emptyList(),
     onExportarPdf: () -> Unit,
     onAbrirPorAsignar: () -> Unit,
     onAbrirAvisos: () -> Unit,
@@ -121,45 +124,98 @@ fun DashboardScreen(
         "Últimos 7 días"
     )
 
-    val resumen = when (periodoSeleccionado) {
-        "Mes Anterior (Septiembre 2024)" -> ResumenPeriodoVisual(
-            totalTickets = "1,317",
-            variacion = "+4.1% vs mes ant.",
-            criticosAbiertos = "1",
-            cumplimientoSla = "94.8%",
-            satisfaccion = "4.7",
-            resueltos = "1,110 (84.3%)",
-            enProceso = "128 (9.7%)",
-            abiertos = "79 (6.0%)"
+    val resumen = if (ticketsDto.isNotEmpty() && periodoSeleccionado == "Este Mes (Octubre 2024)") {
+        val total = ticketsDto.size
+        val criticos = ticketsDto.count {
+            (it.prioridad.equals("Alta", true) || it.prioridad.equals("Crítica", true)) && it.estado != "Cerrado"
+        }
+        val cerrados = ticketsDto.count { it.estado == "Cerrado" }
+        val enProceso = ticketsDto.count { it.estado == "En proceso" || it.estado == "Asignado" }
+        val abiertos = ticketsDto.count { it.estado == "Abierto" || it.estado == "Suspendido" }
+        val dentroSla = ticketsDto.count { it.dentroSla != false }
+        val porcentajeSla = String.format(Locale.US, "%.1f%%", (dentroSla * 100.0) / total)
+        val notas = ticketsDto.mapNotNull { it.calificacion }
+        val promedioCsat = if (notas.isNotEmpty()) {
+            String.format(Locale.US, "%.1f", notas.average())
+        } else {
+            "4.8"
+        }
+        ResumenPeriodoVisual(
+            totalTickets = total.toString(),
+            variacion = "En vivo AWS",
+            criticosAbiertos = criticos.toString(),
+            cumplimientoSla = porcentajeSla,
+            satisfaccion = promedioCsat,
+            resueltos = "$cerrados (${(cerrados * 100) / total}%)",
+            enProceso = "$enProceso (${(enProceso * 100) / total}%)",
+            abiertos = "$abiertos (${(abiertos * 100) / total}%)"
         )
-        "Últimos 7 días" -> ResumenPeriodoVisual(
-            totalTickets = "342",
-            variacion = "+6.2% vs sem. ant.",
-            criticosAbiertos = "2",
-            cumplimientoSla = "97.1%",
-            satisfaccion = "4.9",
-            resueltos = "284 (83.0%)",
-            enProceso = "38 (11.1%)",
-            abiertos = "20 (5.9%)"
-        )
-        else -> ResumenPeriodoVisual(
-            totalTickets = "1,428",
-            variacion = "+8.4% vs mes ant.",
-            criticosAbiertos = "3",
-            cumplimientoSla = "96.2%",
-            satisfaccion = "4.8",
-            resueltos = "1,180 (82.6%)",
-            enProceso = "165 (11.6%)",
-            abiertos = "80 (5.6%)"
-        )
+    } else {
+        when (periodoSeleccionado) {
+            "Mes Anterior (Septiembre 2024)" -> ResumenPeriodoVisual(
+                totalTickets = "1,317",
+                variacion = "+4.1% vs mes ant.",
+                criticosAbiertos = "1",
+                cumplimientoSla = "94.8%",
+                satisfaccion = "4.7",
+                resueltos = "1,110 (84.3%)",
+                enProceso = "128 (9.7%)",
+                abiertos = "79 (6.0%)"
+            )
+            "Últimos 7 días" -> ResumenPeriodoVisual(
+                totalTickets = "342",
+                variacion = "+6.2% vs sem. ant.",
+                criticosAbiertos = "2",
+                cumplimientoSla = "97.1%",
+                satisfaccion = "4.9",
+                resueltos = "284 (83.0%)",
+                enProceso = "38 (11.1%)",
+                abiertos = "20 (5.9%)"
+            )
+            else -> ResumenPeriodoVisual(
+                totalTickets = "1,428",
+                variacion = "+8.4% vs mes ant.",
+                criticosAbiertos = "3",
+                cumplimientoSla = "96.2%",
+                satisfaccion = "4.8",
+                resueltos = "1,180 (82.6%)",
+                enProceso = "165 (11.6%)",
+                abiertos = "80 (5.6%)"
+            )
+        }
     }
 
-    val areasBpo = listOf(
-        AreaBpoVisual("Telefonía & Asterisk / Vicidial", 38, "542 tickets acumulados", "SLA: 97.4%", AzulPrincipal),
-        AreaBpoVisual("Sistemas CRM & Marcador Predictivo", 29, "418 tickets acumulados", "SLA: 95.8%", Color(0xFF0E7C7B)),
-        AreaBpoVisual("Conectividad & Redes / VPN Cisco", 20, "280 tickets acumulados", "SLA: 98.2%", Color(0xFF4788D9)),
-        AreaBpoVisual("Hardware & Diademas / Estaciones", 13, "188 tickets acumulados", "SLA: 99.1%", Color(0xFF7B8FA8))
+    val coloresAreas = listOf(
+        AzulPrincipal,
+        Color(0xFF0E7C7B),
+        Color(0xFF4788D9),
+        Color(0xFF7B8FA8)
     )
+    val areasBpo = if (ticketsDto.isNotEmpty() && periodoSeleccionado == "Este Mes (Octubre 2024)") {
+        val total = ticketsDto.size.coerceAtLeast(1)
+        ticketsDto.groupBy { it.area.ifBlank { "General" } }
+            .entries
+            .sortedByDescending { it.value.size }
+            .take(4)
+            .mapIndexed { idx, (nombreArea, lista) ->
+                val pct = ((lista.size * 100) / total).coerceAtLeast(1)
+                val slaPct = (lista.count { it.dentroSla != false } * 100) / lista.size
+                AreaBpoVisual(
+                    nombre = nombreArea,
+                    porcentaje = pct,
+                    cantidad = "${lista.size} tickets acumulados",
+                    sla = "SLA: $slaPct%",
+                    color = coloresAreas[idx % coloresAreas.size]
+                )
+            }
+    } else {
+        listOf(
+            AreaBpoVisual("Telefonía & Asterisk / Vicidial", 38, "542 tickets acumulados", "SLA: 97.4%", AzulPrincipal),
+            AreaBpoVisual("Sistemas CRM & Marcador Predictivo", 29, "418 tickets acumulados", "SLA: 95.8%", Color(0xFF0E7C7B)),
+            AreaBpoVisual("Conectividad & Redes / VPN Cisco", 20, "280 tickets acumulados", "SLA: 98.2%", Color(0xFF4788D9)),
+            AreaBpoVisual("Hardware & Diademas / Estaciones", 13, "188 tickets acumulados", "SLA: 99.1%", Color(0xFF7B8FA8))
+        )
+    }
 
     Column(
         modifier = Modifier
