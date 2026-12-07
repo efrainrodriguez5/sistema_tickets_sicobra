@@ -4,13 +4,17 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.rememberNavController
+import com.erodriguez.sistema_tickets_si_cobra.presentation.common.AppScaffold
+import com.erodriguez.sistema_tickets_si_cobra.presentation.navigation.AppNavigation
+import com.erodriguez.sistema_tickets_si_cobra.presentation.viewmodel.SicobraViewModel
 import com.erodriguez.sistema_tickets_si_cobra.ui.theme.Sistema_tickets_si_cobraTheme
 
 class MainActivity : ComponentActivity() {
@@ -19,29 +23,26 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             Sistema_tickets_si_cobraTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
+                val navController = rememberNavController()
+                val viewModel: SicobraViewModel = viewModel()
+                val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+                AppScaffold(
+                    navController = navController,
+                    rolUsuario = uiState.rolUsuario
+                ) { paddingValues ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(paddingValues)
+                    ) {
+                        AppNavigation(
+                            navController = navController,
+                            viewModel = viewModel,
+                            uiState = uiState
+                        )
+                    }
                 }
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    Sistema_tickets_si_cobraTheme {
-        Greeting("Android")
     }
 }
